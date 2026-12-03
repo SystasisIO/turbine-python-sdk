@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Turbine workflow pricing extension
-  version: 1.0.0
+  version: 2.0.0
   description: Paid workflow admission and owner settlement for a Turbine deployment of Comfy v2.
 security:
   - bearerAuth: []
@@ -234,8 +234,7 @@ components:
     NodePricingAuthorization:
       type: object
       additionalProperties: false
-      required: [node_id, package_hash, operation_id, binding_id, model_id, chain_id, service, version,
-                 terms_hash, binding_digest, maximum]
+      required: [node_id, package_hash, operation_id, binding_id, model_id, quote_id, maximum]
       properties:
         node_id:
           $ref: '#/components/schemas/Identifier'
@@ -250,22 +249,14 @@ components:
           nullable: true
           minLength: 1
           maxLength: 256
-        chain_id:
-          $ref: '#/components/schemas/Digest'
-        service:
-          $ref: '#/components/schemas/TariffIdentifier'
-        version:
-          $ref: '#/components/schemas/TariffIdentifier'
-        terms_hash:
-          $ref: '#/components/schemas/Digest'
-        binding_digest:
+        quote_id:
           $ref: '#/components/schemas/Digest'
         maximum:
           $ref: '#/components/schemas/PricingAsset'
     PricingAsset:
       type: object
       additionalProperties: false
-      required: [amount, precision, unit, contract]
+      required: [amount, precision, unit]
       properties: &pricing_asset
         amount:
           description: Minor units as a canonical decimal string in the chain asset range, from 0 to 4611686018427387903.
@@ -278,9 +269,6 @@ components:
         unit:
           type: string
           pattern: '^[A-Z]{1,7}$'
-        contract:
-          type: string
-          pattern: '^([.1-5a-z]{0,11}[1-5a-z]|[.1-5a-z]{12}[1-5a-j])$'
     JobSettlement:
       type: object
       additionalProperties: false
@@ -299,20 +287,19 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [amount, precision, unit, contract]
+          required: [amount, precision, unit]
           properties: *pricing_asset
           description: Sum of the final node charges, including an explicit zero if confirmed.
         nodes:
           type: array
           maxItems: 4096
-          description: Final node rows have unique IDs, the same chain, and the asset of the total.
+          description: Final node rows have unique IDs and use the same currency as the total.
           items:
             $ref: '#/components/schemas/NodeSettlement'
     NodeSettlement:
       type: object
       additionalProperties: false
-      required: [node_id, package_hash, operation_id, binding_id, model_id, chain_id, service, version,
-                 terms_hash, binding_digest, charge, outcome]
+      required: [node_id, package_hash, operation_id, binding_id, quote_id, charge, outcome]
       properties:
         node_id:
           $ref: '#/components/schemas/Identifier'
@@ -322,20 +309,7 @@ components:
           $ref: '#/components/schemas/Identifier'
         binding_id:
           $ref: '#/components/schemas/Identifier'
-        model_id:
-          type: string
-          nullable: true
-          minLength: 1
-          maxLength: 256
-        chain_id:
-          $ref: '#/components/schemas/Digest'
-        service:
-          $ref: '#/components/schemas/TariffIdentifier'
-        version:
-          $ref: '#/components/schemas/TariffIdentifier'
-        terms_hash:
-          $ref: '#/components/schemas/Digest'
-        binding_digest:
+        quote_id:
           $ref: '#/components/schemas/Digest'
         charge:
           $ref: '#/components/schemas/PricingAsset'
@@ -362,10 +336,6 @@ components:
       type: string
       minLength: 1
       maxLength: 256
-    TariffIdentifier:
-      description: Nonzero unsigned 64-bit integer as a canonical decimal string.
-      type: string
-      pattern: '^[1-9][0-9]{0,19}$'
     Digest:
       type: string
       pattern: '^[0-9a-f]{64}$'

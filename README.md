@@ -174,9 +174,9 @@ Callers that omit the header receive the original `total`, `nodes` and
 response to the SDK, in which case `estimate.pricing` is `None`.
 
 When `estimate.pricing` is present, it carries a spending limit for the graph
-and each selected node. Each limit specifies the token contract, unit and
-precision. The terms identify the release, operation, binding, model and exact
-tariff, including the digest of its input mapping. Turbine verifies the
+and each selected node. Each limit specifies its unit and precision.
+The terms identify the release, operation, binding and model. An opaque
+`quote_id` identifies the price offered for that operation. Turbine verifies the
 current terms and price before admitting the job. [Pricing extension OpenAPI](spec/turbine-pricing.openapi.yaml)
 
 ```python

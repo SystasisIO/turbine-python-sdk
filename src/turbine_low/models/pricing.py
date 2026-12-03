@@ -54,12 +54,11 @@ class NodeEstimate(_PricingModel):
 
 
 class PricingAsset(Money):
-    """A spending limit denominated in a specific chain token."""
+    """An exact payment amount denominated in the currency of the quote."""
 
     amount: Annotated[str, Field(pattern=r"^(0|[1-9][0-9]{0,18})$")]
     precision: Annotated[int, Field(ge=0, le=255)]
     unit: Annotated[str, Field(pattern=r"^[A-Z]{1,7}$")]
-    contract: Annotated[str, Field(pattern=r"^([.1-5a-z]{0,11}[1-5a-z]|[.1-5a-z]{12}[1-5a-j])$")]
 
     @field_validator("amount")
     @classmethod
@@ -74,24 +73,13 @@ class _NodePricingTerms(_PricingModel):
     package_hash: Sha256Digest
     operation_id: Identifier
     binding_id: Identifier
-    model_id: Identifier | None
-    chain_id: Sha256Digest
-    service: Annotated[str, Field(pattern=r"^[1-9][0-9]{0,19}$")]
-    version: Annotated[str, Field(pattern=r"^[1-9][0-9]{0,19}$")]
-    terms_hash: Sha256Digest
-    binding_digest: Sha256Digest
-
-    @field_validator("service", "version")
-    @classmethod
-    def _uint64_range(cls, value: str) -> str:
-        if int(value) > (1 << 64) - 1:
-            raise ValueError("tariff identifier exceeds the unsigned 64-bit range")
-        return value
+    quote_id: Sha256Digest
 
 
 class NodePricingAuthorization(_NodePricingTerms):
-    """The exact release, binding and tariff with a limit for one node."""
+    """The exact release, binding and offered price with a limit for one node."""
 
+    model_id: Identifier | None
     maximum: PricingAsset
 
 
@@ -181,14 +169,8 @@ class JobSettlement(_PricingModel):
             raise ValueError("final settlement requires a total and node charges")
         if len({node.node_id for node in self.nodes}) != len(self.nodes):
             raise ValueError("settlement node IDs must be unique")
-        chain_id = self.nodes[0].chain_id
-        if any(node.chain_id != chain_id for node in self.nodes):
-            raise ValueError("settlement nodes must use one chain")
-        denomination = (self.total.contract, self.total.unit, self.total.precision)
-        if any(
-            (node.charge.contract, node.charge.unit, node.charge.precision) != denomination
-            for node in self.nodes
-        ):
+        denomination = (self.total.unit, self.total.precision)
+        if any((node.charge.unit, node.charge.precision) != denomination for node in self.nodes):
             raise ValueError("all settlement charges must use the same asset as the total")
         if sum(int(node.charge.amount) for node in self.nodes) != int(self.total.amount):
             raise ValueError("settlement total must equal the sum of the node charges")

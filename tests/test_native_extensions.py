@@ -45,7 +45,6 @@ def _fixture(name: str) -> dict:
 
 def _paid_estimate(amount: str, version: str) -> dict:
     money = {"amount": amount, "precision": 0, "unit": "CRED"}
-    maximum = {**money, "contract": "cred.token"}
     node = {
         "node_id": "1",
         "package_hash": "1" * 64,
@@ -58,17 +57,13 @@ def _paid_estimate(amount: str, version: str) -> dict:
         "breakdown_complete": True,
         "x-turbine": {
             "pricing": {
-                "maximum": maximum,
+                "maximum": money,
                 "nodes": [
                     {
                         **node,
                         "binding_id": "prompt",
-                        "chain_id": "2" * 64,
-                        "service": "18446744073709551615",
-                        "version": version,
-                        "terms_hash": version * 64,
-                        "binding_digest": amount[0] * 64,
-                        "maximum": maximum,
+                        "quote_id": version * 64,
+                        "maximum": money,
                     }
                 ],
             }
@@ -83,6 +78,7 @@ def _settlement(status: str = "final", amount: str | None = "9007199254740993") 
         pricing = _paid_estimate(amount, "1")["x-turbine"]["pricing"]
         terms = pricing["nodes"][0]
         charge = terms.pop("maximum")
+        terms.pop("model_id")
         reply["total"] = pricing["maximum"].copy()
         reply["nodes"] = [
             {**terms, "charge": charge, "outcome": "settled" if amount != "0" else "released"},
@@ -237,7 +233,7 @@ async def test_settlement_state_uses_the_owner_and_configured_deployment(
             assert settlement.total is None and settlement.nodes == []
         else:
             assert settlement.total is not None and settlement.total.amount == amount
-            assert settlement.total.unit == "CRED" and settlement.total.contract == "cred.token"
+            assert settlement.total.unit == "CRED" and settlement.total.precision == 0
         await _close(client)
         assert not borrowed.is_closed
     finally:
@@ -346,12 +342,12 @@ async def test_settlement_does_not_follow_redirects(server, client_type) -> None
         pytest.param(("total", "amount"), "0", id="mismatched-total"),
         pytest.param(("total", "amount"), 9007199254740993, id="numeric-amount"),
         pytest.param(("nodes", 0, "charge", "unit"), "OTHER", id="wrong-unit"),
-        pytest.param(("nodes", 0, "charge", "contract"), "other.token", id="wrong-contract"),
+        pytest.param(("nodes", 0, "charge", "contract"), "other.token", id="reject-contract-field"),
         pytest.param(("nodes", 0, "charge", "precision"), 2, id="wrong-precision"),
-        pytest.param(("nodes", 0, "chain_id"), "4" * 64, id="wrong-chain"),
+        pytest.param(("nodes", 0, "chain_id"), "4" * 64, id="reject-chain-field"),
         pytest.param(("nodes", 1, "node_id"), "1", id="duplicate-node"),
-        pytest.param(("nodes", 0, "version"), _OMIT, id="missing-tariff-version"),
-        pytest.param(("nodes", 0, "model_id"), _OMIT, id="missing-model-id"),
+        pytest.param(("nodes", 0, "quote_id"), _OMIT, id="missing-quote-id"),
+        pytest.param(("nodes", 0, "binding_id"), _OMIT, id="missing-binding-id"),
         pytest.param(("nodes", 0, "outcome"), "released", id="released-with-charge"),
         pytest.param(("nodes", 1, "outcome"), "settled", id="settled-with-zero-charge"),
         pytest.param(("nodes", 0, "outcome"), "completed", id="execution-outcome"),
